@@ -1790,19 +1790,3 @@ button:focus-visible {
     font-size: 20px;
   }
 }
-
-
-
-
-/* Скрытый визуально заголовок h1 для поисковиков и скринридеров */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
