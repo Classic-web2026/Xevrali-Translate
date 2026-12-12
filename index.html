@@ -56,8 +56,8 @@
 <body>
   <div class="app">
     <!-- Левая вертикальная капсула (десктоп) -->
-    <aside id="sidebar" class="sidebar" aria-label="Меню">
-      <button id="sidebarMenuBtn" class="sidebar__logo" type="button" aria-label="Открыть меню" aria-expanded="false">
+    <aside id="sidebar" class="sidebar" aria-label="Меню" data-i18n-aria="sidebar.aria">
+      <button id="sidebarMenuBtn" class="sidebar__logo" type="button" aria-label="Открыть меню" data-i18n-aria="menu.open" aria-expanded="false">
         <img src="Icon_favicon.svg" alt="Xevrali Translate" />
         <span class="sidebar__burger material-symbols-rounded" aria-hidden="true">menu</span>
       </button>
@@ -66,133 +66,133 @@
       <nav class="sidebar__nav">
         <button class="nav-item is-active" type="button" data-nav="home">
           <span class="material-symbols-rounded">home</span>
-          <span class="nav-item__label">Главная</span>
+          <span class="nav-item__label" data-i18n="nav.home">Главная</span>
         </button>
         <button class="nav-item" type="button" data-nav="terms">
           <span class="material-symbols-rounded">description</span>
-          <span class="nav-item__label">Условия пользования</span>
+          <span class="nav-item__label" data-i18n="nav.terms">Условия пользования</span>
         </button>
       </nav>
       <div class="sidebar__spacer"></div>
       <div class="line sidebar__line"></div>
-      <button id="sidebarThemeToggle" class="sidebar__theme" type="button" aria-label="Сменить тему">
+      <button id="sidebarThemeToggle" class="sidebar__theme" type="button" aria-label="Сменить тему" data-i18n-aria="theme.toggle">
         <span class="material-symbols-rounded">dark_mode</span>
-        <span class="sidebar__theme-label">Тема</span>
+        <span class="sidebar__theme-label" data-i18n="theme.label">Тема</span>
       </button>
     </aside>
     <div id="menuBackdrop" class="menu-backdrop"></div>
 
     <!-- Верхний прямоугольник: иконка, название, кнопка темы -->
     <header class="topbar">
-      <button id="menuBtn" class="logo-btn" type="button" aria-label="Открыть меню">
+      <button id="menuBtn" class="logo-btn" type="button" aria-label="Открыть меню" data-i18n-aria="menu.open">
         <img src="Icon_favicon.svg" alt="Xevrali Translate" />
       </button>
       <span class="topbar__title">Xevrali Translate</span>
-      <button id="themeToggle" class="theme-btn" type="button" aria-label="Сменить тему">
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="Сменить тему" data-i18n-aria="theme.toggle">
         <span class="material-symbols-rounded">dark_mode</span>
       </button>
     </header>
 
-    <!-- Единый контейнер: языки по сторонам, обмен по центру, поля внутри -->
+    <!-- Контейнеры: на телефоне — два отдельных, на ПК — объединены в один -->
     <main class="content">
-      <div class="box">
+      <div class="box box--source">
         <div class="langs">
-          <button id="sourceLangBtn" class="lang" type="button" aria-label="Выбрать язык ввода">
+          <button id="sourceLangBtn" class="lang" type="button" aria-label="Выбрать язык ввода" data-i18n-aria="lang.source">
             <span class="lang__label" id="sourceLangLabel">Русский</span>
             <span class="material-symbols-rounded">expand_more</span>
           </button>
-          <button id="swapBtn" class="swap" type="button" aria-label="Поменять языки местами" title="Поменять языки местами">
+          <button id="swapBtn" class="swap" type="button" aria-label="Поменять языки местами" data-i18n-aria="lang.swap" title="Поменять языки местами" data-i18n-title="lang.swap">
             <span class="material-symbols-rounded">swap_horiz</span>
           </button>
-          <button id="targetLangBtn" class="lang" type="button" aria-label="Выбрать язык перевода">
+          <button id="targetLangBtn" class="lang" type="button" aria-label="Выбрать язык перевода" data-i18n-aria="lang.target">
             <span class="lang__label" id="targetLangLabel">English</span>
             <span class="material-symbols-rounded">expand_more</span>
           </button>
         </div>
         <div class="line strip"></div>
 
-        <div class="panes">
-          <section class="pane pane--source" aria-label="Исходный текст">
-            <div class="field-wrap">
-              <textarea id="sourceText" class="field" placeholder="Введите текст" maxlength="5000"></textarea>
-            </div>
+        <div class="pane-body">
+          <div class="field-wrap">
+            <textarea id="sourceText" class="field" placeholder="Введите текст" data-i18n-placeholder="field.source" maxlength="5000"></textarea>
+          </div>
 
-            <div class="box__footer">
-              <div class="actions">
-                <button id="micBtn" class="action-btn" type="button" aria-label="Записать голосом" title="Записать голосом">
-                  <span class="material-symbols-rounded">mic</span>
-                  <span class="action-btn__label">Записать</span>
-                </button>
-                <button id="speakSourceBtn" class="action-btn" type="button" aria-label="Озвучить текст" title="Озвучить текст">
-                  <span class="material-symbols-rounded">volume_up</span>
-                  <span class="action-btn__label">Озвучить</span>
-                </button>
-              </div>
-              <div class="counter" id="charCounter">0/5.000</div>
+          <div class="box__footer">
+            <div class="actions">
+              <button id="micBtn" class="action-btn" type="button" aria-label="Записать голосом" data-i18n-aria="action.record.aria" title="Записать голосом" data-i18n-title="action.record.aria">
+                <span class="material-symbols-rounded">mic</span>
+                <span class="action-btn__label" data-i18n="action.record">Записать</span>
+              </button>
+              <button id="speakSourceBtn" class="action-btn" type="button" aria-label="Озвучить текст" data-i18n-aria="action.speakSource.aria" title="Озвучить текст" data-i18n-title="action.speakSource.aria">
+                <span class="material-symbols-rounded">volume_up</span>
+                <span class="action-btn__label" data-i18n="action.speak">Озвучить</span>
+              </button>
             </div>
-          </section>
+            <div class="counter" id="charCounter">0/5.000</div>
+          </div>
+        </div>
+      </div>
 
-          <div class="pane-divider" aria-hidden="true"></div>
+      <div class="pane-divider" aria-hidden="true"></div>
 
-          <section class="pane pane--result" aria-label="Перевод">
-            <div class="field-wrap field-wrap--result">
-              <div id="resultText" class="field field--output" data-placeholder="Перевод"></div>
-              <div class="result-skeleton" aria-hidden="true"></div>
+      <div class="box box--result">
+        <div class="pane-body">
+          <div class="field-wrap field-wrap--result">
+            <div id="resultText" class="field field--output" data-placeholder="Перевод" data-i18n-data-placeholder="field.result"></div>
+            <div class="result-skeleton" aria-hidden="true"></div>
+          </div>
+
+          <div class="box__footer">
+            <div class="actions">
+              <button id="speakResultBtn" class="action-btn" type="button" aria-label="Озвучить перевод" data-i18n-aria="action.speakResult.aria" title="Озвучить перевод" data-i18n-title="action.speakResult.aria">
+                <span class="material-symbols-rounded">volume_up</span>
+                <span class="action-btn__label" data-i18n="action.speak">Озвучить</span>
+              </button>
+              <button id="copyBtn" class="action-btn" type="button" aria-label="Скопировать перевод" data-i18n-aria="action.copy.aria" title="Скопировать перевод" data-i18n-title="action.copy.aria">
+                <span class="material-symbols-rounded">content_copy</span>
+                <span class="action-btn__label" data-i18n="action.copy">Скопировать</span>
+              </button>
             </div>
-
-            <div class="box__footer">
-              <div class="actions">
-                <button id="speakResultBtn" class="action-btn" type="button" aria-label="Озвучить перевод" title="Озвучить перевод">
-                  <span class="material-symbols-rounded">volume_up</span>
-                  <span class="action-btn__label">Озвучить</span>
-                </button>
-                <button id="copyBtn" class="action-btn" type="button" aria-label="Скопировать перевод" title="Скопировать перевод">
-                  <span class="material-symbols-rounded">content_copy</span>
-                  <span class="action-btn__label">Скопировать</span>
-                </button>
-              </div>
-            </div>
-          </section>
+          </div>
         </div>
       </div>
     </main>
   </div>
 
   <!-- Экран записи голосом -->
-  <div id="recorder" class="recorder" role="dialog" aria-modal="true" aria-label="Запись голосом" aria-hidden="true">
+  <div id="recorder" class="recorder" role="dialog" aria-modal="true" aria-label="Запись голосом" data-i18n-aria="recorder.aria" aria-hidden="true">
     <div class="recorder__inner">
-      <h2 class="recorder__title">Говорите</h2>
+      <h2 class="recorder__title" data-i18n="recorder.title">Говорите</h2>
       <div class="recorder__divider"></div>
       <canvas id="waveCanvas" class="wave"></canvas>
-      <div id="recTranscript" class="recorder__transcript is-empty" data-placeholder="Слушаю…" aria-live="polite">
+      <div id="recTranscript" class="recorder__transcript is-empty" data-placeholder="Слушаю…" data-i18n-data-placeholder="recorder.listening" aria-live="polite">
         <span id="recFinalText"></span><span id="recInterimText" class="recorder__interim"></span>
       </div>
-      <button id="recorderStop" class="recorder__stop" type="button" aria-label="Остановить запись" title="Остановить запись">
+      <button id="recorderStop" class="recorder__stop" type="button" aria-label="Остановить запись" data-i18n-aria="recorder.stop" title="Остановить запись" data-i18n-title="recorder.stop">
         <span class="material-symbols-rounded">stop</span>
       </button>
-      <button id="recorderClose" class="recorder__close" type="button" aria-label="Закрыть запись" title="Закрыть">
+      <button id="recorderClose" class="recorder__close" type="button" aria-label="Закрыть запись" data-i18n-aria="recorder.closeAria" title="Закрыть" data-i18n-title="recorder.close">
         <span class="material-symbols-rounded">close</span>
-        <span class="recorder__close-label">Закрыть</span>
+        <span class="recorder__close-label" data-i18n="recorder.close">Закрыть</span>
       </button>
     </div>
   </div>
 
   <!-- Выбор языка -->
-  <div id="langPicker" class="lang-picker" role="dialog" aria-modal="true" aria-label="Выбор языка" aria-hidden="true">
+  <div id="langPicker" class="lang-picker" role="dialog" aria-modal="true" aria-label="Выбор языка" data-i18n-aria="picker.aria" aria-hidden="true">
     <div class="lang-picker__inner">
       <header class="lang-picker__bar">
-        <button id="langPickerClose" class="close-btn" type="button" aria-label="Закрыть">✕</button>
-        <h2 class="lang-picker__title">Выбери язык</h2>
+        <button id="langPickerClose" class="close-btn" type="button" aria-label="Закрыть" data-i18n-aria="picker.close">✕</button>
+        <h2 class="lang-picker__title" data-i18n="picker.title">Выбери язык</h2>
         <span class="lang-picker__spacer" aria-hidden="true"></span>
       </header>
       <div class="line lang-picker__line"></div>
       <div class="lang-picker__content">
         <section id="recentSection" class="lang-section" hidden>
-          <div class="lang-picker__label">Недавние</div>
+          <div class="lang-picker__label" data-i18n="picker.recent">Недавние</div>
           <div id="recentList" class="lang-picker__list"></div>
         </section>
         <section class="lang-section">
-          <div class="lang-picker__label">Все</div>
+          <div class="lang-picker__label" data-i18n="picker.all">Все</div>
           <div id="langList" class="lang-picker__list"></div>
         </section>
       </div>
@@ -207,46 +207,41 @@
       <nav class="drawer__nav">
         <button class="nav-item is-active" type="button" data-nav="home">
           <span class="material-symbols-rounded">home</span>
-          <span class="nav-item__label">Главная</span>
+          <span class="nav-item__label" data-i18n="nav.home">Главная</span>
         </button>
         <button class="nav-item" type="button" data-nav="terms">
           <span class="material-symbols-rounded">description</span>
-          <span class="nav-item__label">Условия пользования</span>
+          <span class="nav-item__label" data-i18n="nav.terms">Условия пользования</span>
         </button>
       </nav>
     </div>
   </div>
 
   <!-- Условия пользования -->
-  <div id="terms" class="terms" aria-hidden="true">
+  <div id="terms" class="terms" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
     <div class="terms__inner">
       <header class="terms__bar">
-        <button id="termsClose" class="close-btn" type="button" aria-label="Закрыть">✕</button>
-        <h2 class="terms__title">Условия пользования</h2>
+        <button id="termsClose" class="close-btn" type="button" aria-label="Закрыть" data-i18n-aria="terms.close">✕</button>
+        <h2 id="termsTitle" class="terms__title" data-i18n="terms.title">Условия пользования</h2>
+        <button id="termsLangBtn" class="terms__lang" type="button" aria-label="Выбрать язык интерфейса" data-i18n-aria="terms.lang" title="Выбрать язык интерфейса" data-i18n-title="terms.lang">
+          <span class="material-symbols-rounded">translate</span>
+          <span id="termsLangLabel" class="terms__lang-label">Русский</span>
+          <span class="material-symbols-rounded terms__lang-chevron">expand_more</span>
+        </button>
       </header>
       <div class="line"></div>
       <div class="terms__body">
-        <p>Добро пожаловать в Xevrali Translate. Используя наш сервис, вы соглашаетесь с
-          приведёнными ниже условиями.</p>
-
-        <h3>1. Общие положения</h3>
-        <p>Сервис предоставляется «как есть» и предназначен для перевода текстов.</p>
-
-        <h3>2. Использование сервиса</h3>
-        <p>Вы обязуетесь использовать сервис только в законных целях.</p>
-
-        <h3>3. Конфиденциальность</h3>
-        <p>Введённые тексты используются исключительно для выполнения перевода.</p>
-
-        <h3>4. Ответственность</h3>
-        <p>Мы не несём ответственности за возможные неточности перевода.</p>
-
-        <h3>5. Изменения условий</h3>
-        <p>Продолжая пользоваться сервисом, вы принимаете актуальную версию условий.</p>
+        <div id="termsStatus" class="terms__status" role="status" aria-live="polite" hidden></div>
+        <div id="termsContent" class="terms__content"></div>
       </div>
     </div>
   </div>
 
+  <button id="termsTopBtn" class="terms__top" type="button" aria-label="Наверх" data-i18n-aria="terms.top" title="Наверх" data-i18n-title="terms.top">
+    <span class="material-symbols-rounded">arrow_upward</span>
+  </button>
+
+  <script src="terms-data.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
