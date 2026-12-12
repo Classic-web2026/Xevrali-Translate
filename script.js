@@ -5,7 +5,895 @@ const themeToggle = document.getElementById("themeToggle");
 const drawer = document.getElementById("drawer");
 const terms = document.getElementById("terms");
 const termsClose = document.getElementById("termsClose");
+const termsContent = document.getElementById("termsContent");
+const termsStatus = document.getElementById("termsStatus");
+const termsTopBtn = document.getElementById("termsTopBtn");
 const navItems = document.querySelectorAll(".nav-item");
+
+// ---------- Язык интерфейса ----------
+// Русские строки — исходные. Для английского есть готовый словарь,
+// остальные языки переводятся автоматически и кешируются в браузере.
+const UI_STRINGS = {
+  "nav.home": "Главная",
+  "nav.terms": "Условия пользования",
+  "theme.toggle": "Сменить тему",
+  "theme.label": "Тема",
+  "sidebar.aria": "Меню",
+  "menu.open": "Открыть меню",
+  "lang.source": "Выбрать язык ввода",
+  "lang.target": "Выбрать язык перевода",
+  "lang.swap": "Поменять языки местами",
+  "field.source": "Введите текст",
+  "field.result": "Перевод",
+  "action.record": "Записать",
+  "action.record.aria": "Записать голосом",
+  "action.speak": "Озвучить",
+  "action.speakSource.aria": "Озвучить текст",
+  "action.speakResult.aria": "Озвучить перевод",
+  "action.copy": "Скопировать",
+  "action.copy.aria": "Скопировать перевод",
+  "action.copied": "Скопировано",
+  "recorder.aria": "Запись голосом",
+  "recorder.title": "Говорите",
+  "recorder.listening": "Слушаю…",
+  "recorder.stop": "Остановить запись",
+  "recorder.closeAria": "Закрыть запись",
+  "recorder.close": "Закрыть",
+  "picker.aria": "Выбор языка",
+  "picker.title": "Выбери язык",
+  "picker.recent": "Недавние",
+  "picker.all": "Все",
+  "picker.close": "Закрыть",
+  "terms.close": "Закрыть",
+  "terms.title": "Условия пользования",
+  "terms.lang": "Выбрать язык интерфейса",
+  "terms.top": "Наверх",
+  "terms.loading": "Перевод условий…",
+  "terms.error": "Не удалось перевести условия",
+  "error.translate": "Не удалось перевести",
+  "error.offline": "Нет интернета",
+  "rec.notSupported": "Распознавание не поддерживается",
+  "rec.notAllowed": "Разрешите доступ к микрофону",
+  "rec.network": "Нет сети для распознавания",
+  "rec.noMic": "Микрофон не найден",
+  "rec.failed": "Не удалось запустить распознавание"
+};
+
+const UI_EN = {
+  "nav.home": "Home",
+  "nav.terms": "Terms of Use",
+  "theme.toggle": "Change theme",
+  "theme.label": "Theme",
+  "sidebar.aria": "Menu",
+  "menu.open": "Open menu",
+  "lang.source": "Choose source language",
+  "lang.target": "Choose target language",
+  "lang.swap": "Swap languages",
+  "field.source": "Enter text",
+  "field.result": "Translation",
+  "action.record": "Record",
+  "action.record.aria": "Record by voice",
+  "action.speak": "Speak",
+  "action.speakSource.aria": "Speak text",
+  "action.speakResult.aria": "Speak translation",
+  "action.copy": "Copy",
+  "action.copy.aria": "Copy translation",
+  "action.copied": "Copied",
+  "recorder.aria": "Voice recording",
+  "recorder.title": "Speak",
+  "recorder.listening": "Listening…",
+  "recorder.stop": "Stop recording",
+  "recorder.closeAria": "Close recording",
+  "recorder.close": "Close",
+  "picker.aria": "Language selection",
+  "picker.title": "Choose a language",
+  "picker.recent": "Recent",
+  "picker.all": "All",
+  "picker.close": "Close",
+  "terms.close": "Close",
+  "terms.title": "Terms of Use",
+  "terms.lang": "Choose interface language",
+  "terms.top": "Back to top",
+  "terms.loading": "Translating the terms…",
+  "terms.error": "Could not translate the terms",
+  "error.translate": "Translation failed",
+  "error.offline": "No internet connection",
+  "rec.notSupported": "Speech recognition is not supported",
+  "rec.notAllowed": "Allow microphone access",
+  "rec.network": "No network for recognition",
+  "rec.noMic": "Microphone not found",
+  "rec.failed": "Could not start recognition"
+};
+
+const UI_LANG_KEY = "xevrali-ui-lang";
+const UI_DICT_PREFIX = "xevrali-ui-dict-v3:";
+const UI_CACHE_VERSION = 3;
+const UI_BATCH_LIMIT = 700;
+const UI_BATCH_SEP = "\n@@|\n";
+
+let uiCode = "RUS";
+let uiLocale = "ru-RU";
+let uiDict = { ...UI_STRINGS };
+let uiApplySeq = 0;
+
+function t(key) {
+  return uiDict[key] || UI_STRINGS[key] || key;
+}
+
+function languageDisplay(lang) {
+  if (!lang) return "";
+  return lang.native || lang.label || lang.name || lang.code;
+}
+
+function readUiCache(code) {
+  try {
+    const raw = localStorage.getItem(UI_DICT_PREFIX + code);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.v !== UI_CACHE_VERSION || typeof data.d !== "object") {
+      return null;
+    }
+    return data.d;
+  } catch {
+    return null;
+  }
+}
+
+function writeUiCache(code, dict) {
+  try {
+    localStorage.setItem(
+      UI_DICT_PREFIX + code,
+      JSON.stringify({ v: UI_CACHE_VERSION, d: dict })
+    );
+  } catch {
+    /* хранилище переполнено — не критично */
+  }
+}
+
+function applyUiStrings(dict) {
+  uiDict = { ...UI_STRINGS, ...(dict || {}) };
+  document.documentElement.lang = (uiLocale || "ru").split("-")[0];
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  });
+
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.setAttribute("title", t(el.dataset.i18nTitle));
+  });
+
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+
+  document.querySelectorAll("[data-i18n-data-placeholder]").forEach((el) => {
+    el.dataset.placeholder = t(el.dataset.i18nDataPlaceholder);
+  });
+
+  // Подпись копирования живёт отдельно из-за состояния «Скопировано»
+  const copyLabel = copyBtn.querySelector(".action-btn__label");
+  if (copyLabel) {
+    clearTimeout(copyBtn._labelTimer);
+    copyLabel.dataset.original = t("action.copy");
+    copyLabel.textContent = t("action.copy");
+  }
+
+  if (termsLangLabel) {
+    termsLangLabel.textContent = languageDisplay(findLanguage(uiCode));
+  }
+
+  if (recTranscript && recTranscript.classList.contains("is-empty")) {
+    recTranscript.dataset.placeholder = t("recorder.listening");
+  }
+
+  // Показываем ошибку перевода на выбранном языке, если она на экране
+  if (resultText && resultText.dataset.errorKey) {
+    resultText.textContent = t(resultText.dataset.errorKey);
+  }
+
+  if (termsStatus && termsStatus.dataset.i18nKey) {
+    termsStatus.textContent = t(termsStatus.dataset.i18nKey);
+  }
+
+  // Условия переводим только когда экран действительно открыт
+  if (terms && terms.classList.contains("is-open")) {
+    void syncTermsLanguage();
+  }
+}
+
+function setUiLoading(on) {
+  if (!termsLangBtn) return;
+  termsLangBtn.classList.toggle("is-loading", on);
+  termsLangBtn.disabled = on;
+  const chevron = termsLangBtn.querySelector(".terms__lang-chevron");
+  if (chevron) chevron.textContent = on ? "progress_activity" : "expand_more";
+}
+
+// Переводим весь словарь интерфейса пакетами через Google (без ключа)
+async function translateUiDictionary(locale) {
+  const keys = Object.keys(UI_STRINGS);
+  const batches = [];
+  let batch = [];
+  let length = 0;
+
+  keys.forEach((key) => {
+    const value = UI_STRINGS[key];
+    if (batch.length && length + value.length > UI_BATCH_LIMIT) {
+      batches.push(batch);
+      batch = [];
+      length = 0;
+    }
+    batch.push(key);
+    length += value.length + UI_BATCH_SEP.length;
+  });
+  if (batch.length) batches.push(batch);
+
+  // Пакеты переводим параллельно, чтобы смена языка не заставляла ждать
+  const results = await Promise.all(
+    batches.map(async (group) => {
+      const groupDict = {};
+      const text = group.map((key) => UI_STRINGS[key]).join(UI_BATCH_SEP);
+      let parts = null;
+
+      try {
+        const translated = await translateByGoogle(text, "ru", apiLang(locale));
+        const candidate = translated.split("@@|").map((part) => part.trim());
+        if (candidate.length === group.length) parts = candidate;
+      } catch {
+        /* ниже переводим строки по одной */
+      }
+
+      if (parts) {
+        group.forEach((key, index) => {
+          groupDict[key] = parts[index] || UI_STRINGS[key];
+        });
+      } else {
+        const singles = await Promise.all(
+          group.map(async (key) => {
+            try {
+              const one = await translateByGoogle(UI_STRINGS[key], "ru", apiLang(locale));
+              return [key, one.trim() || UI_STRINGS[key]];
+            } catch {
+              return [key, UI_STRINGS[key]];
+            }
+          })
+        );
+        singles.forEach(([key, value]) => {
+          groupDict[key] = value;
+        });
+      }
+
+      return groupDict;
+    })
+  );
+
+  return Object.assign({}, ...results);
+}
+
+async function applyUiLanguage(lang) {
+  if (!lang) return;
+  const seq = ++uiApplySeq;
+  uiCode = lang.code;
+  uiLocale = lang.locale;
+  localStorage.setItem(UI_LANG_KEY, lang.code);
+
+  if (termsLangLabel) termsLangLabel.textContent = languageDisplay(lang);
+
+  // Условия уходят в скелетон сразу, не дожидаясь перевода словаря интерфейса
+  if (
+    terms &&
+    terms.classList.contains("is-open") &&
+    lang.code !== "RUS" &&
+    termsLoadedCode !== lang.code &&
+    termsPendingCode !== lang.code &&
+    !readTermsCache(lang.code)
+  ) {
+    showTermsSkeleton();
+  }
+
+  if (lang.code === "RUS") {
+    setUiLoading(false);
+    applyUiStrings(UI_STRINGS);
+    return;
+  }
+
+  if (lang.code === "ENG") {
+    setUiLoading(false);
+    applyUiStrings(UI_EN);
+    return;
+  }
+
+  const cached = readUiCache(lang.code);
+  if (cached) {
+    setUiLoading(false);
+    applyUiStrings(cached);
+    return;
+  }
+
+  setUiLoading(true);
+  try {
+    const dict = await translateUiDictionary(lang.locale);
+    if (seq !== uiApplySeq) return;
+    writeUiCache(lang.code, dict);
+    applyUiStrings(dict);
+  } catch {
+    // Интерфейс не должен остаться пустым — показываем английский
+    if (seq !== uiApplySeq) return;
+    applyUiStrings(UI_EN);
+  } finally {
+    if (seq === uiApplySeq) setUiLoading(false);
+  }
+}
+
+function initUiLanguage() {
+  const saved = LANGUAGES.find(
+    (lang) => lang.code === localStorage.getItem(UI_LANG_KEY)
+  );
+  const lang = saved || findLanguage("RUS") || LANGUAGES[0];
+  uiCode = lang.code;
+  uiLocale = lang.locale;
+  if (termsLangLabel) termsLangLabel.textContent = languageDisplay(lang);
+  void applyUiLanguage(lang);
+}
+
+// ---------- Условия пользования ----------
+// Текст хранится блоками в terms-data.js. Русский показываем как есть,
+// остальные языки переводим пакетами и кешируем в браузере.
+const TERMS_CACHE_PREFIX = "xevrali-terms-v2:";
+const TERMS_CACHE_VERSION = 2;
+const TERMS_BATCH_LIMIT = 900;
+const TERMS_BATCH_ITEMS = 10;
+
+const TERMS_SOURCE_BLOCKS =
+  typeof TERMS_SOURCE !== "undefined" && Array.isArray(TERMS_SOURCE)
+    ? TERMS_SOURCE
+    : [];
+
+let termsLoadedCode = "";
+let termsPendingCode = "";
+let termsRenderSeq = 0;
+
+function readTermsCache(code) {
+  try {
+    const raw = localStorage.getItem(TERMS_CACHE_PREFIX + code);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (
+      !data ||
+      data.v !== TERMS_CACHE_VERSION ||
+      !Array.isArray(data.blocks)
+    ) {
+      return null;
+    }
+    return data.blocks;
+  } catch {
+    return null;
+  }
+}
+
+function writeTermsCache(code, blocks) {
+  try {
+    localStorage.setItem(
+      TERMS_CACHE_PREFIX + code,
+      JSON.stringify({ v: TERMS_CACHE_VERSION, blocks })
+    );
+  } catch {
+    /* места в хранилище может не хватить — не критично */
+  }
+}
+
+function setTermsStatus(key, visible) {
+  if (!termsStatus) return;
+  termsStatus.hidden = !visible;
+  termsStatus.textContent = visible && key ? t(key) : "";
+  if (visible && key) termsStatus.dataset.i18nKey = key;
+  else delete termsStatus.dataset.i18nKey;
+}
+
+function isHttpAddress(value) {
+  return typeof value === "string" && /^https?:\/\//i.test(value);
+}
+
+function renderTermsBlocks(blocks) {
+  if (!termsContent || !Array.isArray(blocks)) return;
+  const frag = document.createDocumentFragment();
+
+  blocks.forEach((block) => {
+    let el;
+
+    switch (block.t) {
+      case "h1":
+        el = document.createElement("h1");
+        el.className = "terms-doc__title";
+        el.textContent = block.s || "";
+        break;
+
+      case "h2":
+        el = document.createElement("h2");
+        el.className = "terms-doc__h2";
+        el.textContent = block.s || "";
+        break;
+
+      case "p":
+        el = document.createElement("p");
+        el.className = "terms-doc__p";
+        el.textContent = block.s || "";
+        break;
+
+      case "info": {
+        el = document.createElement("p");
+        el.className = "terms-doc__info";
+        const strong = document.createElement("strong");
+        strong.textContent = block.label || "";
+        el.append(strong, document.createTextNode(" "));
+
+        if (isHttpAddress(block.value)) {
+          const link = document.createElement("a");
+          link.className = "terms-doc__link";
+          link.href = block.value;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = block.value;
+          el.append(link);
+        } else {
+          el.append(document.createTextNode(block.value || ""));
+        }
+        break;
+      }
+
+      case "ul": {
+        el = document.createElement("ul");
+        el.className = "terms-doc__bullets";
+        (block.items || []).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          el.append(li);
+        });
+        break;
+      }
+
+      case "rule":
+        el = document.createElement("div");
+        el.className = "terms-doc__rule";
+        break;
+
+      case "em":
+        el = document.createElement("p");
+        el.className = "terms-doc__note";
+        el.textContent = block.s || "";
+        break;
+
+      default:
+        return;
+    }
+
+    frag.append(el);
+  });
+
+  termsContent.classList.remove("is-skeleton", "is-entering");
+  termsContent.replaceChildren(frag);
+  void termsContent.offsetWidth;
+  termsContent.classList.add("is-entering");
+  clearTimeout(termsContent._enterTimer);
+  termsContent._enterTimer = setTimeout(() => {
+    termsContent.classList.remove("is-entering");
+  }, 520);
+
+  updateTermsTopButton();
+}
+
+// Все переводимые строки документа: id вида "12|s", "12|i3" и т.д.
+function collectTermsEntries(blocks) {
+  const entries = [];
+
+  blocks.forEach((block, bi) => {
+    if (block.s) entries.push({ id: `${bi}|s`, text: block.s });
+    if (block.label) entries.push({ id: `${bi}|label`, text: block.label });
+
+    // Адреса сайтов и название бренда не переводим
+    if (
+      block.value &&
+      !isHttpAddress(block.value) &&
+      !/^Xevrali/i.test(block.value)
+    ) {
+      entries.push({ id: `${bi}|value`, text: block.value });
+    }
+
+    if (Array.isArray(block.items)) {
+      block.items.forEach((item, ii) => {
+        entries.push({ id: `${bi}|i${ii}`, text: item });
+      });
+    }
+  });
+
+  return entries;
+}
+
+function applyTermsEntries(blocks, map) {
+  return blocks.map((block, bi) => {
+    const next = { ...block };
+    if (block.s) next.s = map[`${bi}|s`] ?? block.s;
+    if (block.label) next.label = map[`${bi}|label`] ?? block.label;
+    if (block.value) next.value = map[`${bi}|value`] ?? block.value;
+    if (Array.isArray(block.items)) {
+      next.items = block.items.map(
+        (item, ii) => map[`${bi}|i${ii}`] ?? item
+      );
+    }
+    return next;
+  });
+}
+
+function termsBatches(entries) {
+  const batches = [];
+  let batch = [];
+  let length = 0;
+
+  entries.forEach((entry) => {
+    if (
+      batch.length &&
+      (batch.length >= TERMS_BATCH_ITEMS ||
+        length + entry.text.length > TERMS_BATCH_LIMIT)
+    ) {
+      batches.push(batch);
+      batch = [];
+      length = 0;
+    }
+    batch.push(entry);
+    length += entry.text.length + UI_BATCH_SEP.length;
+  });
+
+  if (batch.length) batches.push(batch);
+  return batches;
+}
+
+// Ограничиваем число одновременных запросов, чтобы не ловить лимиты API
+async function runWithLimit(items, limit, worker) {
+  const results = new Array(items.length);
+  let index = 0;
+
+  async function next() {
+    while (index < items.length) {
+      const current = index++;
+      results[current] = await worker(items[current], current);
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => next())
+  );
+
+  return results;
+}
+
+async function translateTermsBatch(batch, to) {
+  const map = {};
+  const text = batch.map((entry) => entry.text).join(UI_BATCH_SEP);
+  let parts = null;
+
+  try {
+    const translated = await translateByGoogle(text, "ru", to);
+    const candidate = translated.split("@@|").map((part) => part.trim());
+    if (candidate.length === batch.length) parts = candidate;
+  } catch {
+    /* ниже переводим строки по одной */
+  }
+
+  if (parts) {
+    batch.forEach((entry, index) => {
+      map[entry.id] = parts[index] || entry.text;
+    });
+    return map;
+  }
+
+  const singles = await runWithLimit(batch, 3, async (entry) => {
+    try {
+      const one = await translateByGoogle(entry.text, "ru", to);
+      return [entry.id, one.trim() || entry.text];
+    } catch {
+      return [entry.id, entry.text];
+    }
+  });
+
+  singles.forEach(([id, value]) => {
+    map[id] = value;
+  });
+
+  return map;
+}
+
+async function translateTermsBlocks(locale) {
+  const entries = collectTermsEntries(TERMS_SOURCE_BLOCKS);
+  const batches = termsBatches(entries);
+  const to = apiLang(locale);
+
+  const maps = await runWithLimit(batches, 3, (batch) =>
+    translateTermsBatch(batch, to)
+  );
+
+  return applyTermsEntries(TERMS_SOURCE_BLOCKS, Object.assign({}, ...maps));
+}
+
+async function syncTermsLanguage() {
+  if (!termsContent || !TERMS_SOURCE_BLOCKS.length) return;
+
+  const code = uiCode;
+
+  if (code === "RUS") {
+    termsRenderSeq++;
+    termsPendingCode = "";
+    termsLoadedCode = code;
+    setTermsStatus("", false);
+    renderTermsBlocks(TERMS_SOURCE_BLOCKS);
+    return;
+  }
+
+  if (termsLoadedCode === code || termsPendingCode === code) {
+    setTermsStatus("", false);
+    return;
+  }
+
+  const cached = readTermsCache(code);
+  if (cached) {
+    termsRenderSeq++;
+    termsPendingCode = "";
+    termsLoadedCode = code;
+    setTermsStatus("", false);
+    renderTermsBlocks(cached);
+    return;
+  }
+
+  const seq = ++termsRenderSeq;
+  termsPendingCode = code;
+  termsLoadedCode = "";
+  setTermsStatus("terms.loading", true);
+  showTermsSkeleton();
+
+  try {
+    const locale = findLanguage(code)?.locale || uiLocale;
+    const blocks = await translateTermsBlocks(locale);
+
+    if (seq !== termsRenderSeq || code !== uiCode) return;
+
+    writeTermsCache(code, blocks);
+    termsPendingCode = "";
+    termsLoadedCode = code;
+    setTermsStatus("", false);
+    renderTermsBlocks(blocks);
+  } catch {
+    if (seq !== termsRenderSeq || code !== uiCode) return;
+    termsPendingCode = "";
+    setTermsStatus("terms.error", true);
+    renderTermsBlocks(TERMS_SOURCE_BLOCKS);
+  }
+}
+
+// ---------- Скелетон условий ----------
+// Пока переводится документ, вместо строк показываем полосы,
+// повторяющие ритм абзацев, заголовков и списков.
+const TERMS_SKELETON_MAX_LINES = 500;
+let termsMeasureCtx = null;
+
+function getTermsMeasureCtx() {
+  if (!termsMeasureCtx) {
+    const canvas = document.createElement("canvas");
+    termsMeasureCtx = canvas.getContext("2d");
+  }
+  return termsMeasureCtx;
+}
+
+function showTermsSkeleton() {
+  if (!termsContent) return;
+
+  const maxWidth = Math.max(220, termsContent.clientWidth || 720);
+  const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const ctx = getTermsMeasureCtx();
+  const root = document.createElement("div");
+  root.className = "terms-skeleton";
+  root.setAttribute("aria-hidden", "true");
+
+  let lineCount = 0;
+
+  const measureLines = (text, fontSize, fontWeight, width, italic = false) => {
+    ctx.font = `${italic ? "italic " : ""}${fontWeight} ${fontSize}px ${family}`;
+    const value = String(text || "").replace(/\s+/g, " ").trim();
+    if (!value) return [0.4];
+
+    const lines = [];
+    let line = "";
+
+    const pushLine = () => {
+      if (!line) return;
+      const ratio = ctx.measureText(line).width / width;
+      lines.push(Math.min(1, Math.max(0.24, ratio)));
+      line = "";
+    };
+
+    value.split(" ").forEach((word) => {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(candidate).width > width) {
+        pushLine();
+        line = word;
+      } else {
+        line = candidate;
+      }
+    });
+    pushLine();
+
+    return lines.length ? lines : [0.4];
+  };
+
+  const appendGroup = (kind, widths, height) => {
+    if (lineCount >= TERMS_SKELETON_MAX_LINES || !widths.length) return false;
+
+    const group = document.createElement("div");
+    group.className = `terms-skeleton__group terms-skeleton__group--${kind}`;
+
+    widths
+      .slice(0, TERMS_SKELETON_MAX_LINES - lineCount)
+      .forEach((ratio) => {
+        const line = document.createElement("div");
+        line.className = "terms-skeleton__line";
+        line.style.setProperty("--w", `${Math.round(ratio * 100)}%`);
+        line.style.setProperty("--h", `${height}px`);
+        line.style.setProperty("--i", String(Math.min(lineCount, 14)));
+        group.append(line);
+        lineCount++;
+      });
+
+    root.append(group);
+    return true;
+  };
+
+  for (const block of TERMS_SOURCE_BLOCKS) {
+    if (lineCount >= TERMS_SKELETON_MAX_LINES) break;
+
+    switch (block.t) {
+      case "h1":
+        appendGroup("title", measureLines(block.s, 21, 800, maxWidth), 18);
+        break;
+
+      case "h2":
+        appendGroup("h2", measureLines(block.s, 17, 700, maxWidth), 13);
+        break;
+
+      case "p":
+        appendGroup("p", measureLines(block.s, 15, 400, maxWidth), 10);
+        break;
+
+      case "info": {
+        const text = `${block.label || ""} ${block.value || ""}`;
+        appendGroup("info", measureLines(text, 15, 400, maxWidth), 10);
+        break;
+      }
+
+      case "ul": {
+        const widths = [];
+        (block.items || []).forEach((item) => {
+          widths.push(
+            ...measureLines(item, 15, 400, Math.max(180, maxWidth - 22))
+          );
+        });
+        appendGroup("ul", widths, 10);
+        break;
+      }
+
+      case "rule": {
+        const rule = document.createElement("div");
+        rule.className = "terms-skeleton__group terms-skeleton__group--rule";
+        root.append(rule);
+        break;
+      }
+
+      case "em":
+        appendGroup("note", measureLines(block.s, 15, 400, maxWidth, true), 10);
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  termsContent.classList.remove("is-entering");
+  termsContent.classList.add("is-skeleton");
+  termsContent.replaceChildren(root);
+  updateTermsTopButton();
+}
+
+// ---------- Кнопка «Наверх» ----------
+let termsTopAutoScroll = false;
+let termsTopRaf = 0;
+
+function getTermsFirstHeading() {
+  return termsContent ? termsContent.querySelector(".terms-doc__h2") : null;
+}
+
+function updateTermsTopButton() {
+  if (!termsTopBtn) return;
+
+  if (!terms.classList.contains("is-open")) {
+    termsTopBtn.classList.remove("is-visible");
+    return;
+  }
+
+  // Во время плавного возврата не прячем кнопку: так видно,
+  // как квадрат превращается в круг и остаётся круглым.
+  if (termsTopAutoScroll) {
+    termsTopBtn.classList.add("is-visible");
+    return;
+  }
+
+  const heading = getTermsFirstHeading();
+  if (!heading) {
+    termsTopBtn.classList.remove("is-visible");
+    return;
+  }
+
+  const topEdge = terms.getBoundingClientRect().top + 64;
+  const passed = heading.getBoundingClientRect().bottom < topEdge;
+  termsTopBtn.classList.toggle("is-visible", passed && terms.scrollTop > 24);
+}
+
+function cancelTermsTopAutoScroll() {
+  if (!termsTopAutoScroll) return;
+  termsTopAutoScroll = false;
+  terms.classList.remove("is-returning");
+  cancelAnimationFrame(termsTopRaf);
+  termsTopRaf = 0;
+}
+
+function finishTermsTopScroll() {
+  termsTopAutoScroll = false;
+  terms.classList.remove("is-returning");
+  cancelAnimationFrame(termsTopRaf);
+  termsTopRaf = 0;
+  updateTermsTopButton();
+}
+
+function scrollTermsToTop() {
+  if (!terms) return;
+  if (termsTopBtn) termsTopBtn.classList.add("is-round");
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    terms.scrollTop = 0;
+    finishTermsTopScroll();
+    return;
+  }
+
+  termsTopAutoScroll = true;
+  terms.classList.add("is-returning");
+  terms.scrollTo({ top: 0, behavior: "smooth" });
+
+  const startedAt = performance.now();
+  const watch = () => {
+    if (!termsTopAutoScroll) return;
+    if (terms.scrollTop <= 1 || performance.now() - startedAt > 1800) {
+      finishTermsTopScroll();
+      return;
+    }
+    termsTopRaf = requestAnimationFrame(watch);
+  };
+  termsTopRaf = requestAnimationFrame(watch);
+}
+
+// Круглая форма после нажатия сохраняется до следующего ручного скролла.
+// Сброс делаем только по действию пользователя, а не по событию scroll,
+// иначе последний кадр плавного возврата наверх сразу вернул бы 14px.
+function handleTermsUserScroll() {
+  cancelTermsTopAutoScroll();
+  if (termsTopBtn && termsTopBtn.classList.contains("is-round")) {
+    termsTopBtn.classList.remove("is-round");
+  }
+}
+
+function handleTermsScroll() {
+  updateTermsTopButton();
+}
+
 
 // ---------- Эффект появления ----------
 // Контейнеры 0–80мс, иконки/текст 120–420мс,
@@ -104,13 +992,20 @@ function closeDrawer() {
 }
 
 function openTerms() {
+  cancelTermsTopAutoScroll();
+  terms.classList.remove("is-returning");
+  if (termsTopBtn) termsTopBtn.classList.remove("is-visible", "is-round");
   terms.classList.add("is-open");
   terms.setAttribute("aria-hidden", "false");
   terms.scrollTop = 0;
   playReveal(terms);
+  void syncTermsLanguage();
 }
 
 function closeTerms() {
+  cancelTermsTopAutoScroll();
+  terms.classList.remove("is-returning");
+  if (termsTopBtn) termsTopBtn.classList.remove("is-visible", "is-round");
   terms.classList.remove("is-open");
   terms.setAttribute("aria-hidden", "true");
   setActive("home");
@@ -124,6 +1019,18 @@ function setActive(name) {
 
 menuBtn.addEventListener("click", openDrawer);
 termsClose.addEventListener("click", closeTerms);
+
+if (termsTopBtn) {
+  // Скругляем уже в момент нажатия, не дожидаясь click
+  termsTopBtn.addEventListener("pointerdown", () => {
+    termsTopBtn.classList.add("is-round");
+  });
+  termsTopBtn.addEventListener("click", scrollTermsToTop);
+}
+terms.addEventListener("scroll", handleTermsScroll, { passive: true });
+terms.addEventListener("wheel", handleTermsUserScroll, { passive: true });
+terms.addEventListener("touchstart", handleTermsUserScroll, { passive: true });
+terms.addEventListener("pointerdown", handleTermsUserScroll, { passive: true });
 
 navItems.forEach((item) => {
   item.addEventListener("click", () => {
@@ -170,9 +1077,11 @@ sourceText.addEventListener("input", updateCounter);
 updateCounter();
 
 // Поле перевода: пока пусто — виден плейсхолдер "Перевод"
-function setResult(text) {
+function setResult(text, errorKey = "") {
   resultText.textContent = text || "";
   resultText.classList.toggle("has-value", Boolean(text));
+  if (errorKey) resultText.dataset.errorKey = errorKey;
+  else delete resultText.dataset.errorKey;
   // Новый перевод всегда начинается с первой строки
   resultText.scrollTop = 0;
 }
@@ -261,10 +1170,10 @@ copyBtn.addEventListener("click", async () => {
   const copyLabel = copyBtn.querySelector(".action-btn__label");
   if (copyLabel) {
     if (!copyLabel.dataset.original) copyLabel.dataset.original = copyLabel.textContent;
-    copyLabel.textContent = "Скопировано";
+    copyLabel.textContent = t("action.copied");
     clearTimeout(copyBtn._labelTimer);
     copyBtn._labelTimer = setTimeout(() => {
-      copyLabel.textContent = copyLabel.dataset.original || "Скопировать";
+      copyLabel.textContent = copyLabel.dataset.original || t("action.copy");
     }, 1400);
   }
 });
@@ -276,6 +1185,8 @@ const recentSection = document.getElementById("recentSection");
 const recentList = document.getElementById("recentList");
 const langList = document.getElementById("langList");
 const langPickerClose = document.getElementById("langPickerClose");
+const termsLangBtn = document.getElementById("termsLangBtn");
+const termsLangLabel = document.getElementById("termsLangLabel");
 const sourceLangBtn = document.getElementById("sourceLangBtn");
 const targetLangBtn = document.getElementById("targetLangBtn");
 const sourceLangLabel = document.getElementById("sourceLangLabel");
@@ -284,56 +1195,56 @@ const swapBtn = document.getElementById("swapBtn");
 const langsBar = document.querySelector(".langs");
 
 const LANGUAGES = [
-  { code: "RUS", name: "Русский", locale: "ru-RU" },
-  { code: "ENG", name: "Английский", label: "English", locale: "en-US" },
-  { code: "KAZ", name: "Казахский", locale: "kk-KZ" },
-  { code: "UKR", name: "Украинский", locale: "uk-UA" },
-  { code: "BEL", name: "Белорусский", locale: "be-BY" },
-  { code: "DEU", name: "Немецкий", locale: "de-DE" },
-  { code: "FRA", name: "Французский", locale: "fr-FR" },
-  { code: "SPA", name: "Испанский", locale: "es-ES" },
-  { code: "ITA", name: "Итальянский", locale: "it-IT" },
-  { code: "POR", name: "Португальский", locale: "pt-PT" },
-  { code: "POL", name: "Польский", locale: "pl-PL" },
-  { code: "CES", name: "Чешский", locale: "cs-CZ" },
-  { code: "SLK", name: "Словацкий", locale: "sk-SK" },
-  { code: "BUL", name: "Болгарский", locale: "bg-BG" },
-  { code: "SRP", name: "Сербский", locale: "sr-RS" },
-  { code: "HRV", name: "Хорватский", locale: "hr-HR" },
-  { code: "SLV", name: "Словенский", locale: "sl-SI" },
-  { code: "RON", name: "Румынский", locale: "ro-RO" },
-  { code: "HUN", name: "Венгерский", locale: "hu-HU" },
-  { code: "ELL", name: "Греческий", locale: "el-GR" },
-  { code: "TUR", name: "Турецкий", locale: "tr-TR" },
-  { code: "AZE", name: "Азербайджанский", locale: "az-AZ" },
-  { code: "HYE", name: "Армянский", locale: "hy-AM" },
-  { code: "KAT", name: "Грузинский", locale: "ka-GE" },
-  { code: "UZB", name: "Узбекский", locale: "uz-UZ" },
-  { code: "KIR", name: "Киргизский", locale: "ky-KG" },
-  { code: "TGK", name: "Таджикский", locale: "tg-TJ" },
-  { code: "TUK", name: "Туркменский", locale: "tk-TM" },
-  { code: "MON", name: "Монгольский", locale: "mn-MN" },
-  { code: "ZHO", name: "Китайский", locale: "zh-CN" },
-  { code: "JPN", name: "Японский", locale: "ja-JP" },
-  { code: "KOR", name: "Корейский", locale: "ko-KR" },
-  { code: "VIE", name: "Вьетнамский", locale: "vi-VN" },
-  { code: "THA", name: "Тайский", locale: "th-TH" },
-  { code: "IND", name: "Индонезийский", locale: "id-ID" },
-  { code: "MSA", name: "Малайский", locale: "ms-MY" },
-  { code: "HIN", name: "Хинди", locale: "hi-IN" },
-  { code: "BEN", name: "Бенгальский", locale: "bn-BD" },
-  { code: "URD", name: "Урду", locale: "ur-PK" },
-  { code: "ARA", name: "Арабский", locale: "ar-SA" },
-  { code: "FAS", name: "Персидский", locale: "fa-IR" },
-  { code: "HEB", name: "Иврит", locale: "he-IL" },
-  { code: "SWA", name: "Суахили", locale: "sw-KE" },
-  { code: "AMH", name: "Амхарский", locale: "am-ET" },
-  { code: "NLD", name: "Нидерландский", locale: "nl-NL" },
-  { code: "SWE", name: "Шведский", locale: "sv-SE" },
-  { code: "NOR", name: "Норвежский", locale: "nb-NO" },
-  { code: "DAN", name: "Датский", locale: "da-DK" },
-  { code: "FIN", name: "Финский", locale: "fi-FI" },
-  { code: "ISL", name: "Исландский", locale: "is-IS" }
+  { code: "RUS", name: "Русский", native: "Русский", locale: "ru-RU" },
+  { code: "ENG", name: "Английский", native: "English", locale: "en-US" },
+  { code: "KAZ", name: "Казахский", native: "Қазақша", locale: "kk-KZ" },
+  { code: "UKR", name: "Украинский", native: "Українська", locale: "uk-UA" },
+  { code: "BEL", name: "Белорусский", native: "Беларуская", locale: "be-BY" },
+  { code: "DEU", name: "Немецкий", native: "Deutsch", locale: "de-DE" },
+  { code: "FRA", name: "Французский", native: "Français", locale: "fr-FR" },
+  { code: "SPA", name: "Испанский", native: "Español", locale: "es-ES" },
+  { code: "ITA", name: "Итальянский", native: "Italiano", locale: "it-IT" },
+  { code: "POR", name: "Португальский", native: "Português", locale: "pt-PT" },
+  { code: "POL", name: "Польский", native: "Polski", locale: "pl-PL" },
+  { code: "CES", name: "Чешский", native: "Čeština", locale: "cs-CZ" },
+  { code: "SLK", name: "Словацкий", native: "Slovenčina", locale: "sk-SK" },
+  { code: "BUL", name: "Болгарский", native: "Български", locale: "bg-BG" },
+  { code: "SRP", name: "Сербский", native: "Српски", locale: "sr-RS" },
+  { code: "HRV", name: "Хорватский", native: "Hrvatski", locale: "hr-HR" },
+  { code: "SLV", name: "Словенский", native: "Slovenščina", locale: "sl-SI" },
+  { code: "RON", name: "Румынский", native: "Română", locale: "ro-RO" },
+  { code: "HUN", name: "Венгерский", native: "Magyar", locale: "hu-HU" },
+  { code: "ELL", name: "Греческий", native: "Ελληνικά", locale: "el-GR" },
+  { code: "TUR", name: "Турецкий", native: "Türkçe", locale: "tr-TR" },
+  { code: "AZE", name: "Азербайджанский", native: "Azərbaycanca", locale: "az-AZ" },
+  { code: "HYE", name: "Армянский", native: "Հայերեն", locale: "hy-AM" },
+  { code: "KAT", name: "Грузинский", native: "ქართული", locale: "ka-GE" },
+  { code: "UZB", name: "Узбекский", native: "Oʻzbekcha", locale: "uz-UZ" },
+  { code: "KIR", name: "Киргизский", native: "Кыргызча", locale: "ky-KG" },
+  { code: "TGK", name: "Таджикский", native: "Тоҷикӣ", locale: "tg-TJ" },
+  { code: "TUK", name: "Туркменский", native: "Türkmençe", locale: "tk-TM" },
+  { code: "MON", name: "Монгольский", native: "Монгол", locale: "mn-MN" },
+  { code: "ZHO", name: "Китайский", native: "中文", locale: "zh-CN" },
+  { code: "JPN", name: "Японский", native: "日本語", locale: "ja-JP" },
+  { code: "KOR", name: "Корейский", native: "한국어", locale: "ko-KR" },
+  { code: "VIE", name: "Вьетнамский", native: "Tiếng Việt", locale: "vi-VN" },
+  { code: "THA", name: "Тайский", native: "ไทย", locale: "th-TH" },
+  { code: "IND", name: "Индонезийский", native: "Bahasa Indonesia", locale: "id-ID" },
+  { code: "MSA", name: "Малайский", native: "Bahasa Melayu", locale: "ms-MY" },
+  { code: "HIN", name: "Хинди", native: "हिन्दी", locale: "hi-IN" },
+  { code: "BEN", name: "Бенгальский", native: "বাংলা", locale: "bn-BD" },
+  { code: "URD", name: "Урду", native: "اردو", locale: "ur-PK" },
+  { code: "ARA", name: "Арабский", native: "العربية", locale: "ar-SA" },
+  { code: "FAS", name: "Персидский", native: "فارسی", locale: "fa-IR" },
+  { code: "HEB", name: "Иврит", native: "עברית", locale: "he-IL" },
+  { code: "SWA", name: "Суахили", native: "Kiswahili", locale: "sw-KE" },
+  { code: "AMH", name: "Амхарский", native: "አማርኛ", locale: "am-ET" },
+  { code: "NLD", name: "Нидерландский", native: "Nederlands", locale: "nl-NL" },
+  { code: "SWE", name: "Шведский", native: "Svenska", locale: "sv-SE" },
+  { code: "NOR", name: "Норвежский", native: "Norsk", locale: "nb-NO" },
+  { code: "DAN", name: "Датский", native: "Dansk", locale: "da-DK" },
+  { code: "FIN", name: "Финский", native: "Suomi", locale: "fi-FI" },
+  { code: "ISL", name: "Исландский", native: "Íslenska", locale: "is-IS" }
 ];
 
 let pickerSide = "target";
@@ -371,7 +1282,7 @@ function createLangRow(lang) {
 
   const name = document.createElement("span");
   name.className = "lang-row__name";
-  name.textContent = lang.name;
+  name.textContent = languageDisplay(lang);
 
   row.append(code, name);
   row.addEventListener("click", () => chooseLanguage(lang));
@@ -413,7 +1324,12 @@ function rememberLanguage(code) {
 }
 
 function updatePickerSelection() {
-  const activeCode = pickerSide === "source" ? sourceCode : targetCode;
+  const activeCode =
+    pickerSide === "source"
+      ? sourceCode
+      : pickerSide === "target"
+      ? targetCode
+      : uiCode;
   [recentList, langList].forEach((list) => {
     list.querySelectorAll(".lang-row").forEach((row) => {
       row.classList.toggle("is-selected", row.dataset.code === activeCode);
@@ -454,15 +1370,22 @@ function closeLanguagePicker() {
 }
 
 function chooseLanguage(lang) {
+  if (pickerSide === "ui") {
+    rememberLanguage(lang.code);
+    closeLanguagePicker();
+    void applyUiLanguage(lang);
+    return;
+  }
+
   if (pickerSide === "source") {
     sourceCode = lang.code;
     sourceLocale = lang.locale;
-    sourceLangLabel.textContent = lang.label || lang.name;
+    sourceLangLabel.textContent = languageDisplay(lang);
     localStorage.setItem("xevrali-source-lang", lang.code);
   } else {
     targetCode = lang.code;
     targetLocale = lang.locale;
-    targetLangLabel.textContent = lang.label || lang.name;
+    targetLangLabel.textContent = languageDisplay(lang);
     localStorage.setItem("xevrali-target-lang", lang.code);
   }
   rememberLanguage(lang.code);
@@ -509,8 +1432,8 @@ function swapLanguages() {
     const nextSource = findLanguage(sourceCode);
     const nextTarget = findLanguage(targetCode);
 
-    sourceLangLabel.textContent = nextSource ? nextSource.label || nextSource.name : sourceCode;
-    targetLangLabel.textContent = nextTarget ? nextTarget.label || nextTarget.name : targetCode;
+    sourceLangLabel.textContent = nextSource ? languageDisplay(nextSource) : sourceCode;
+    targetLangLabel.textContent = nextTarget ? languageDisplay(nextTarget) : targetCode;
 
     localStorage.setItem("xevrali-source-lang", sourceCode);
     localStorage.setItem("xevrali-target-lang", targetCode);
@@ -552,6 +1475,7 @@ function pulseSwapFields() {
 
 sourceLangBtn.addEventListener("click", () => openLanguagePicker("source"));
 targetLangBtn.addEventListener("click", () => openLanguagePicker("target"));
+termsLangBtn.addEventListener("click", () => openLanguagePicker("ui"));
 swapBtn.addEventListener("click", swapLanguages);
 swapBtn.addEventListener("animationend", (event) => {
   if (event.animationName !== "swapSpin") return;
@@ -574,13 +1498,13 @@ const savedTargetLang = LANGUAGES.find(
 if (savedSourceLang) {
   sourceCode = savedSourceLang.code;
   sourceLocale = savedSourceLang.locale;
-  sourceLangLabel.textContent = savedSourceLang.label || savedSourceLang.name;
+  sourceLangLabel.textContent = languageDisplay(savedSourceLang);
 }
 
 if (savedTargetLang) {
   targetCode = savedTargetLang.code;
   targetLocale = savedTargetLang.locale;
-  targetLangLabel.textContent = savedTargetLang.label || savedTargetLang.name;
+  targetLangLabel.textContent = languageDisplay(savedTargetLang);
 }
 
 // ---------- Реальный перевод ----------
@@ -916,7 +1840,8 @@ async function translateNow() {
     if (seq !== translateSeq) return;
     await playSkeletonExit();
     if (seq !== translateSeq) return;
-    setResult(navigator.onLine ? "Не удалось перевести" : "Нет интернета");
+    const errorKey = navigator.onLine ? "error.translate" : "error.offline";
+    setResult(t(errorKey), errorKey);
   } finally {
     if (seq === translateSeq) setTranslating(false);
   }
@@ -1129,7 +2054,7 @@ function resetTranscript() {
   // Каждая запись начинается с чистого листа
   finalTranscript = "";
   interimTranscript = "";
-  recTranscript.dataset.placeholder = "Слушаю…";
+  recTranscript.dataset.placeholder = t("recorder.listening");
   recFinalText.textContent = "";
   recInterimText.textContent = "";
   recTranscript.classList.add("is-empty");
@@ -1143,7 +2068,7 @@ function setRecognitionHint(text) {
 function startRecognition() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    setRecognitionHint("Распознавание не поддерживается");
+    setRecognitionHint(t("rec.notSupported"));
     return;
   }
 
@@ -1178,12 +2103,12 @@ function startRecognition() {
     if (recognition !== rec) return;
 
     const messages = {
-      "not-allowed": "Разрешите доступ к микрофону",
-      "service-not-allowed": "Разрешите доступ к микрофону",
-      network: "Нет сети для распознавания",
-      "audio-capture": "Микрофон не найден",
-      "no-speech": "Слушаю…",
-      aborted: "Слушаю…"
+      "not-allowed": t("rec.notAllowed"),
+      "service-not-allowed": t("rec.notAllowed"),
+      network: t("rec.network"),
+      "audio-capture": t("rec.noMic"),
+      "no-speech": t("recorder.listening"),
+      aborted: t("recorder.listening")
     };
 
     if (event.error === "not-allowed" || event.error === "service-not-allowed" ||
@@ -1208,7 +2133,7 @@ function startRecognition() {
   try {
     rec.start();
   } catch {
-    setRecognitionHint("Не удалось запустить распознавание");
+    setRecognitionHint(t("rec.failed"));
   }
 }
 
@@ -1326,6 +2251,7 @@ window.addEventListener("resize", () => {
 
 // ---------- Инициализация ----------
 initTheme();
+initUiLanguage();
 
 // Эффект при загрузке страницы
 playReveal(document.querySelector(".app"));
