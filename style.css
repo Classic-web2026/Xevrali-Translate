@@ -127,6 +127,27 @@ body {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }
 
+/* ---------- Фирменные иконки из папки icon ---------- */
+.brand-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+}
+
+.brand-icon--dark {
+  display: none;
+}
+
+body.dark .brand-icon--light {
+  display: none;
+}
+
+body.dark .brand-icon--dark {
+  display: inline-block;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -188,11 +209,13 @@ body {
   transform: scale(0.92);
 }
 
-.theme-btn .material-symbols-rounded {
+.theme-btn .material-symbols-rounded,
+.theme-btn .brand-icon {
   transition: transform 0.6s var(--ease-out);
 }
 
-body.dark .theme-btn .material-symbols-rounded {
+body.dark .theme-btn .material-symbols-rounded,
+body.dark .theme-btn .brand-icon {
   transform: rotate(180deg);
 }
 
@@ -233,6 +256,24 @@ body.dark .theme-btn .material-symbols-rounded {
   transform: rotate(-4deg) scale(1.03);
 }
 
+/* Статичный логотип в мобильном баннере (без кнопки) */
+.topbar__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+}
+
+.topbar__logo img {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  object-fit: cover;
+  display: block;
+}
+
 /* ---------- Два пустых контейнера ---------- */
 .content {
   flex: 1;
@@ -242,6 +283,11 @@ body.dark .theme-btn .material-symbols-rounded {
   margin: 10px 12px 12px;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Оставляем место под нижний док, чтобы кнопки полей не прятались за стеклом */
+.content {
+  margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 110px);
 }
 
 .box {
@@ -670,6 +716,11 @@ body.dark .theme-btn .material-symbols-rounded {
   color: inherit;
 }
 
+.action-btn .brand-icon {
+  width: 22px;
+  height: 22px;
+}
+
 .action-btn:hover {
   background: var(--circle-hover);
   color: var(--text);
@@ -688,6 +739,22 @@ body.dark .theme-btn .material-symbols-rounded {
 
 .action-btn.is-speaking .material-symbols-rounded {
   animation: speakPulse 1.1s ease-in-out infinite;
+}
+
+.action-btn.is-speaking .brand-icon {
+  animation: speakPulse 1.1s ease-in-out infinite;
+}
+
+.action-btn.is-speaking .brand-icon path {
+  fill: var(--accent);
+}
+
+.action-btn.is-speaking .brand-icon path[fill="none"] {
+  fill: none;
+}
+
+.action-btn.is-speaking .brand-icon path[stroke] {
+  stroke: var(--accent);
 }
 
 @keyframes speakPulse {
@@ -1103,6 +1170,120 @@ body.lang-picker-open {
   color: var(--accent);
 }
 
+.nav-item.is-active .brand-icon path {
+  fill: var(--accent);
+}
+
+.nav-item.is-active .brand-icon path[fill="none"] {
+  fill: none;
+}
+
+.nav-item.is-active .brand-icon path[stroke] {
+  stroke: var(--accent);
+}
+
+/* ---------- Нижний док: жидкое стекло (мобильный) ---------- */
+.dock {
+  --dock-tint: #ffffff;
+  --dock-icon: #1b1b22;
+  --dock-lens: rgba(0, 0, 0, 0.08);
+  --dock-lens-pressed: rgba(0, 0, 0, 0.05);
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 4px;
+  width: min(478px, calc(100vw - 16px));
+  height: 72px;
+  padding: 8px;
+  border-radius: 36px;
+  transform: translateX(-50%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.dark .dock {
+  --dock-tint: rgba(24, 24, 27, 0.45);
+  --dock-icon: #ffffff;
+  --dock-lens: rgba(255, 255, 255, 0.09);
+  --dock-lens-pressed: rgba(255, 255, 255, 0.06);
+}
+
+/* Слой затемнения/подсветки панели */
+.dock__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.dock__tint {
+  background-color: var(--dock-tint);
+}
+
+/* Плавающая линза под выбранной кнопкой */
+.dock__lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  border-radius: 999px;
+  background: var(--dock-lens);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.dock.is-pressed .dock__lens {
+  background: var(--dock-lens-pressed);
+}
+
+.dock__btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--dock-icon);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dock__btn .brand-icon {
+  width: 28px;
+  height: 28px;
+  opacity: 0.55;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Иконки в доке подстраиваются под тему стекла */
+.dock__btn .brand-icon path[fill]:not([fill="none"]) {
+  fill: var(--dock-icon);
+}
+
+.dock__btn .brand-icon path[stroke] {
+  stroke: var(--dock-icon);
+}
+
+.dock__btn.is-on .brand-icon {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
 /* ---------- Условия пользования ---------- */
 .terms {
   position: fixed;
@@ -1211,7 +1392,7 @@ body.lang-picker-open {
 .terms__body {
   max-width: 800px;
   margin: 0 auto;
-  padding: 18px 20px 48px;
+  padding: 18px 20px 96px;
   line-height: 1.6;
   transition: filter 0.35s ease, opacity 0.35s ease;
 }
@@ -1349,53 +1530,142 @@ body.lang-picker-open {
   }
 }
 
-/* ---------- Кнопка «Наверх» ---------- */
-.terms__top {
+/* ---------- Плавающие кнопки в условиях (язык / наверх) ---------- */
+.terms__fabs {
   position: fixed;
   z-index: 65;
-  right: 18px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.terms__fab-btn {
+  --fab-glass: rgba(255, 255, 255, 0.66);
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 50px;
+  height: 50px;
+  padding: 0;
   border: none;
-  border-radius: 14px;
-  background: var(--accent);
-  color: #fff;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px) scale(0.9);
+  transform: translateY(12px) scale(0.92);
+  pointer-events: none;
   transition:
-    opacity 0.24s ease,
-    visibility 0.24s ease,
-    transform 0.32s var(--ease-spring),
-    border-radius 0.26s var(--ease-spring),
-    background 0.2s ease;
+    opacity 0.26s ease,
+    visibility 0.26s ease,
+    transform 0.4s var(--ease-spring);
 }
 
-.terms__top.is-visible {
+body.dark .terms__fab-btn {
+  --fab-glass: rgba(24, 24, 27, 0.55);
+}
+
+.terms__fab-btn.is-visible {
   opacity: 1;
   visibility: visible;
   transform: none;
+  pointer-events: auto;
 }
 
-.terms__top.is-round {
+.terms__fab-btn--top.is-visible {
+  transition-delay: 0.05s;
+}
+
+.terms__fab-btn:hover {
+  transform: translateY(-2px);
+}
+
+.terms__fab-btn:active {
+  transform: scale(0.95);
+}
+
+.terms__fab-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-color: var(--fab-glass);
+  pointer-events: none;
+}
+
+.terms__fab-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 23px;
+  line-height: 1;
+}
+
+/* ---------- Круглая кнопка закрытия в условиях (жидкое стекло) ---------- */
+.terms__close {
+  --close-glass: rgba(255, 255, 255, 0.66);
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
   border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.3s var(--ease-spring);
 }
 
-.terms__top:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #ffffff);
+body.dark .terms__close {
+  --close-glass: rgba(24, 24, 27, 0.55);
 }
 
-.terms__top:active {
+.terms__close-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 50%;
+  background-color: var(--close-glass);
+  pointer-events: none;
+}
+
+.terms__close-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.terms__close:hover {
+  background: transparent;
+  transform: scale(1.04);
+}
+
+.terms__close:active {
   transform: scale(0.94);
 }
 
-.terms__top .material-symbols-rounded {
-  font-size: 22px;
+.terms.is-open .terms__close {
+  animation: termsCloseIn 0.45s var(--ease-spring) backwards;
+}
+
+@keyframes termsCloseIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .terms-doc__title {
@@ -1571,9 +1841,10 @@ body.lang-picker-open {
   animation: boxIn 0.5s var(--ease-out) both, shadowIn 0.55s ease 0.45s both;
 }
 
-.topbar.reveal .logo-btn img,
+.topbar.reveal .topbar__logo img,
 .topbar.reveal .topbar__title,
-.topbar.reveal .theme-btn .material-symbols-rounded {
+.topbar.reveal .theme-btn .material-symbols-rounded,
+.topbar.reveal .theme-btn .brand-icon {
   animation: riseIn 0.55s var(--ease-out) 0.14s both;
 }
 
@@ -1632,6 +1903,11 @@ body.lang-picker-open {
 
   .action-btn .material-symbols-rounded {
     font-size: 20px;
+  }
+
+  .action-btn .brand-icon {
+    width: 20px;
+    height: 20px;
   }
 
   .counter {
@@ -1705,7 +1981,8 @@ button:focus-visible {
 @media (min-width: 1000px) {
   /* Верхний мобильный баннер и старый ящик не нужны */
   .topbar,
-  .drawer {
+  .drawer,
+  .dock {
     display: none;
   }
 
@@ -1889,13 +2166,15 @@ button:focus-visible {
     background: var(--hover);
   }
 
-  .sidebar__theme .material-symbols-rounded {
+  .sidebar__theme .material-symbols-rounded,
+  .sidebar__theme .brand-icon {
     font-size: 24px;
     flex: 0 0 auto;
     transition: transform 0.6s var(--ease-out);
   }
 
-  body.dark .sidebar__theme .material-symbols-rounded {
+  body.dark .sidebar__theme .material-symbols-rounded,
+  body.dark .sidebar__theme .brand-icon {
     transform: rotate(180deg);
   }
 
