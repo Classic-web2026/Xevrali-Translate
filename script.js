@@ -1,13 +1,11 @@
 // Xevrali Translate — бургер-меню, тема и эффекты появления
 
-const menuBtn = document.getElementById("menuBtn");
-const themeToggle = document.getElementById("themeToggle");
-const drawer = document.getElementById("drawer");
 const terms = document.getElementById("terms");
 const termsClose = document.getElementById("termsClose");
 const termsContent = document.getElementById("termsContent");
 const termsStatus = document.getElementById("termsStatus");
 const termsTopBtn = document.getElementById("termsTopBtn");
+const termsLangFab = document.getElementById("termsLangFab");
 const navItems = document.querySelectorAll(".nav-item");
 
 // ---------- Язык интерфейса ----------
@@ -804,38 +802,28 @@ function showTermsSkeleton() {
   updateTermsTopButton();
 }
 
-// ---------- Кнопка «Наверх» ----------
+// ---------- Плавающие кнопки в условиях (язык / наверх) ----------
 let termsTopAutoScroll = false;
 let termsTopRaf = 0;
 
-function getTermsFirstHeading() {
-  return termsContent ? termsContent.querySelector(".terms-doc__h2") : null;
+function isTermsOpen() {
+  return !!terms && terms.classList.contains("is-open");
+}
+
+function showTermsFabs() {
+  if (termsLangFab) termsLangFab.classList.add("is-visible");
+  if (termsTopBtn) termsTopBtn.classList.add("is-visible");
+}
+
+function hideTermsFabs() {
+  if (termsLangFab) termsLangFab.classList.remove("is-visible");
+  if (termsTopBtn) termsTopBtn.classList.remove("is-visible");
 }
 
 function updateTermsTopButton() {
-  if (!termsTopBtn) return;
-
-  if (!terms.classList.contains("is-open")) {
-    termsTopBtn.classList.remove("is-visible");
-    return;
-  }
-
-  // Во время плавного возврата не прячем кнопку: так видно,
-  // как квадрат превращается в круг и остаётся круглым.
-  if (termsTopAutoScroll) {
-    termsTopBtn.classList.add("is-visible");
-    return;
-  }
-
-  const heading = getTermsFirstHeading();
-  if (!heading) {
-    termsTopBtn.classList.remove("is-visible");
-    return;
-  }
-
-  const topEdge = terms.getBoundingClientRect().top + 64;
-  const passed = heading.getBoundingClientRect().bottom < topEdge;
-  termsTopBtn.classList.toggle("is-visible", passed && terms.scrollTop > 24);
+  if (!termsTopBtn && !termsLangFab) return;
+  if (isTermsOpen()) showTermsFabs();
+  else hideTermsFabs();
 }
 
 function cancelTermsTopAutoScroll() {
@@ -856,7 +844,6 @@ function finishTermsTopScroll() {
 
 function scrollTermsToTop() {
   if (!terms) return;
-  if (termsTopBtn) termsTopBtn.classList.add("is-round");
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     terms.scrollTop = 0;
@@ -885,9 +872,6 @@ function scrollTermsToTop() {
 // иначе последний кадр плавного возврата наверх сразу вернул бы 14px.
 function handleTermsUserScroll() {
   cancelTermsTopAutoScroll();
-  if (termsTopBtn && termsTopBtn.classList.contains("is-round")) {
-    termsTopBtn.classList.remove("is-round");
-  }
 }
 
 function handleTermsScroll() {
@@ -912,12 +896,6 @@ function applyTheme(theme) {
   const dark = theme === "dark";
   document.body.classList.toggle("dark", dark);
 
-  document
-    .querySelectorAll("#themeToggle .material-symbols-rounded, #sidebarThemeToggle .material-symbols-rounded")
-    .forEach((icon) => {
-      icon.textContent = dark ? "light_mode" : "dark_mode";
-    });
-
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = dark ? "#000000" : "#f1eff7";
 
@@ -930,11 +908,6 @@ function initTheme() {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   applyTheme(prefersDark ? "dark" : "light");
 }
-
-themeToggle.addEventListener("click", () => {
-  const next = document.body.classList.contains("dark") ? "light" : "dark";
-  applyTheme(next);
-});
 
 // ---------- Левая капсула (десктоп) ----------
 const sidebar = document.getElementById("sidebar");
@@ -979,53 +952,45 @@ if (desktopQuery.addEventListener) {
   });
 }
 
-// ---------- Бургер-меню ----------
-function openDrawer() {
-  drawer.classList.add("is-open");
-  drawer.setAttribute("aria-hidden", "false");
-  playReveal(drawer);
-}
-
-function closeDrawer() {
-  drawer.classList.remove("is-open");
-  drawer.setAttribute("aria-hidden", "true");
-}
-
+// ---------- Условия пользования ----------
 function openTerms() {
   cancelTermsTopAutoScroll();
   terms.classList.remove("is-returning");
-  if (termsTopBtn) termsTopBtn.classList.remove("is-visible", "is-round");
+  hideTermsFabs();
   terms.classList.add("is-open");
   terms.setAttribute("aria-hidden", "false");
   terms.scrollTop = 0;
   playReveal(terms);
   void syncTermsLanguage();
+  requestAnimationFrame(updateTermsTopButton);
 }
 
 function closeTerms() {
   cancelTermsTopAutoScroll();
   terms.classList.remove("is-returning");
-  if (termsTopBtn) termsTopBtn.classList.remove("is-visible", "is-round");
+  hideTermsFabs();
   terms.classList.remove("is-open");
   terms.setAttribute("aria-hidden", "true");
   setActive("home");
 }
 
+// Сюда нижний док подписывается, чтобы линза следовала за активной вкладкой
+let dockSelect = null;
+
 function setActive(name) {
   navItems.forEach((item) =>
     item.classList.toggle("is-active", item.dataset.nav === name)
   );
+  if (dockSelect) dockSelect(name);
 }
 
-menuBtn.addEventListener("click", openDrawer);
 termsClose.addEventListener("click", closeTerms);
 
 if (termsTopBtn) {
-  // Скругляем уже в момент нажатия, не дожидаясь click
-  termsTopBtn.addEventListener("pointerdown", () => {
-    termsTopBtn.classList.add("is-round");
-  });
   termsTopBtn.addEventListener("click", scrollTermsToTop);
+}
+if (termsLangFab) {
+  termsLangFab.addEventListener("click", () => openLanguagePicker("ui"));
 }
 terms.addEventListener("scroll", handleTermsScroll, { passive: true });
 terms.addEventListener("wheel", handleTermsUserScroll, { passive: true });
@@ -1036,7 +1001,6 @@ navItems.forEach((item) => {
   item.addEventListener("click", () => {
     const nav = item.dataset.nav;
     setActive(nav);
-    closeDrawer();
     setSidebarExpanded(false);
     if (nav === "terms") openTerms();
   });
@@ -1048,7 +1012,6 @@ document.addEventListener("keydown", (e) => {
   if (recorder.classList.contains("is-open")) return closeRecorder();
   if (terms.classList.contains("is-open")) return closeTerms();
   if (sidebar && sidebar.classList.contains("is-expanded")) return setSidebarExpanded(false);
-  if (drawer.classList.contains("is-open")) return closeDrawer();
 });
 
 // ---------- Поля, счётчик, озвучка и копирование ----------
@@ -2249,9 +2212,415 @@ window.addEventListener("resize", () => {
   if (recorder.classList.contains("is-open")) sizeWave();
 });
 
+// ---------- Нижний док: жидкое стекло ----------
+function initDock() {
+  const dock = document.getElementById("dock");
+  const defs = document.querySelector("#dockDefs defs");
+  if (!dock || !defs) return;
+
+  // Настройки стекла из референса
+  const S = {
+    ref: 24,
+    lens: 10,
+    blur: 2,
+    tint: 45,
+    sat: 125,
+    bezel: 55,
+    neutral: 150,
+    w: 478,
+    h: 72,
+    rad: 100,
+    up: 28,
+  };
+
+  const chromium =
+    (navigator.userAgentData?.brands || []).some((b) =>
+      /Chromium|Chrome/i.test(b.brand)
+    ) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+
+  /* ---- карта смещения (скруглённый прямоугольник) ---- */
+  function buildMap(w, h, R, bk, pw, nu) {
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(w);
+    cv.height = Math.ceil(h);
+    const c = cv.getContext("2d");
+    const d = c.createImageData(cv.width, cv.height);
+    const bz = Math.max(1, (Math.min(w, h) / 2) * bk);
+    for (let y = 0; y < cv.height; y++) {
+      for (let x = 0; x < cv.width; x++) {
+        const px = x + 0.5 - w / 2;
+        const py = y + 0.5 - h / 2;
+        const qx = Math.abs(px) - (w / 2 - R);
+        const qy = Math.abs(py) - (h / 2 - R);
+        const ox = Math.max(qx, 0);
+        const oy = Math.max(qy, 0);
+        const len = Math.hypot(ox, oy);
+        const depth = -(len + Math.min(Math.max(qx, qy), 0) - R);
+        let vx = 0;
+        let vy = 0;
+        if (depth > 0 && depth < bz) {
+          const m = Math.pow(1 - depth / bz, pw);
+          let nx;
+          let ny;
+          if (len > 0) {
+            nx = (ox / len) * Math.sign(px);
+            ny = (oy / len) * Math.sign(py);
+          } else if (qx > qy) {
+            nx = Math.sign(px);
+            ny = 0;
+          } else {
+            nx = 0;
+            ny = Math.sign(py);
+          }
+          vx = -nx * m;
+          vy = -ny * m;
+        }
+        const i = (y * cv.width + x) * 4;
+        d.data[i] = nu + 127 * vx;
+        d.data[i + 1] = nu + 127 * vy;
+        d.data[i + 2] = 128;
+        d.data[i + 3] = 255;
+      }
+    }
+    c.putImageData(d, 0, 0);
+    return cv.toDataURL();
+  }
+
+  /* ---- стеклянные слои ---- */
+  const glass = [];
+  let uid = 0;
+  const ro = new ResizeObserver(() => glass.forEach(refresh));
+
+  function makeGlass(el, kind) {
+    const id = "dockg" + uid++;
+    defs.insertAdjacentHTML(
+      "beforeend",
+      `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage x="0" y="0" width="10" height="10" preserveAspectRatio="none" color-interpolation-filters="sRGB" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" color-interpolation-filters="sRGB"/></filter>`
+    );
+    const f = defs.lastElementChild;
+    const g = {
+      el,
+      kind,
+      id,
+      img: f.firstElementChild,
+      disp: f.lastElementChild,
+      key: "",
+    };
+    glass.push(g);
+    ro.observe(el);
+    refresh(g);
+  }
+
+  function refresh(g) {
+    const el = g.el;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (!w || !h) return;
+    const R = Math.min(
+      parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+      w / 2,
+      h / 2
+    );
+    const px = { lens: S.lens, lensMax: 10, panel: S.ref }[g.kind] ?? S.lens;
+    const key = [w, h, R, S.bezel, S.neutral].join();
+    if (key !== g.key) {
+      g.key = key;
+      g.img.setAttribute("href", buildMap(w, h, R, S.bezel / 100, 2.2, S.neutral));
+      g.img.setAttribute("width", w);
+      g.img.setAttribute("height", h);
+    }
+    g.disp.setAttribute("scale", px * 2);
+    el.style.backdropFilter = el.style.webkitBackdropFilter =
+      (chromium && px > 0 ? `url(#${g.id}) ` : "") +
+      (g.kind !== "panel"
+        ? "blur(.5px)"
+        : `blur(${S.blur}px) saturate(${S.sat}%)`);
+  }
+
+  /* ---- пружинная физика ---- */
+  const live = new Set();
+  let raf = 0;
+  let last = 0;
+
+  function mover(el) {
+    const m = {
+      el,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      tx: 0,
+      ty: 0,
+      s: 1,
+      vs: 0,
+      ts: 1,
+      k: 250,
+      z: 0.6,
+      live: false,
+      after: null,
+    };
+    m.paint = () => {
+      const hx = Math.abs(m.vx) >= Math.abs(m.vy);
+      const st = Math.min(Math.hypot(m.vx, m.vy) / 4000, 0.28);
+      const sx = m.s * (1 + st * (hx ? 1 : -0.5));
+      const sy = m.s * (1 + st * (hx ? 0.5 : -1));
+      el.style.transform = `translate3d(${m.x}px,${m.y}px,0) scale(${sx},${sy})`;
+      if (m.after) m.after();
+    };
+    m.snap = (x, y) => {
+      m.x = m.tx = x;
+      m.y = m.ty = y;
+      m.vx = m.vy = 0;
+      m.paint();
+    };
+    m.go = () => {
+      if (!m.live) {
+        m.live = true;
+        live.add(m);
+        if (!raf) {
+          last = performance.now();
+          raf = requestAnimationFrame(loop);
+        }
+      }
+    };
+    return m;
+  }
+
+  function loop(now) {
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
+    last = now;
+    for (const m of [...live]) {
+      const n = Math.max(1, Math.ceil(dt * 240));
+      const h = dt / n;
+      const c = 2 * Math.sqrt(m.k) * m.z;
+      const ks = 420;
+      const cs = 2 * Math.sqrt(ks) * 0.62;
+      for (let i = 0; i < n; i++) {
+        m.vx += (-m.k * (m.x - m.tx) - c * m.vx) * h;
+        m.x += m.vx * h;
+        m.vy += (-m.k * (m.y - m.ty) - c * m.vy) * h;
+        m.y += m.vy * h;
+        m.vs += (-ks * (m.s - m.ts) - cs * m.vs) * h;
+        m.s += m.vs * h;
+      }
+      m.paint();
+      if (
+        Math.abs(m.x - m.tx) < 0.04 &&
+        Math.abs(m.y - m.ty) < 0.04 &&
+        Math.abs(m.vx) + Math.abs(m.vy) < 0.4 &&
+        Math.abs(m.s - m.ts) < 0.001 &&
+        Math.abs(m.vs) < 0.01
+      ) {
+        m.x = m.tx;
+        m.y = m.ty;
+        m.vx = m.vy = 0;
+        m.s = m.ts;
+        m.vs = 0;
+        m.paint();
+        m.live = false;
+        live.delete(m);
+      }
+    }
+    raf = live.size ? requestAnimationFrame(loop) : 0;
+  }
+
+  /* ---- перетаскивание линзы по кнопкам ---- */
+  function pick(root, m, stops, onPick) {
+    let d = null;
+    const rb = (x, a, b) =>
+      x < a
+        ? a - 14 * (1 - Math.exp(-(a - x) / 14))
+        : x > b
+        ? b + 14 * (1 - Math.exp(-(x - b) / 14))
+        : x;
+    const near = (x) => {
+      const s = stops();
+      let bi = 0;
+      for (let i = 0; i < s.length; i++) {
+        if (Math.abs(s[i] - x) < Math.abs(s[bi] - x)) bi = i;
+      }
+      return bi;
+    };
+    const hw = () => m.el.offsetWidth / 2;
+    const localX = (clientX) => clientX - root.getBoundingClientRect().left - hw();
+
+    root.addEventListener("pointerdown", (e) => {
+      d = {
+        id: e.pointerId,
+        x0: e.clientX,
+        moved: false,
+        v: 0,
+        lx: e.clientX,
+        lt: e.timeStamp,
+      };
+      root.classList.add("is-pressed");
+      m.ts = 1.16;
+      m.k = 250;
+      m.z = 0.6;
+      const i = near(localX(e.clientX));
+      m.tx = stops()[i];
+      m.go();
+    });
+
+    root.addEventListener("pointermove", (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.moved) {
+        if (Math.abs(e.clientX - d.x0) < 6) return;
+        d.moved = true;
+        m.k = 560;
+        m.z = 0.95;
+        try {
+          root.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+      const dt = Math.max(1, e.timeStamp - d.lt);
+      d.v = d.v * 0.6 + ((e.clientX - d.lx) / dt) * 1000 * 0.4;
+      d.lx = e.clientX;
+      d.lt = e.timeStamp;
+      const s = stops();
+      m.tx = rb(localX(e.clientX), s[0], s[s.length - 1]);
+      m.go();
+    });
+
+    const end = (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const dd = d;
+      d = null;
+      root.classList.remove("is-pressed");
+      m.ts = 1;
+      m.k = 250;
+      m.z = 0.6;
+      const raw = dd.moved ? m.tx + dd.v * 0.12 : localX(e.clientX);
+      const i = near(raw);
+      m.tx = stops()[i];
+      m.go();
+      onPick(i);
+    };
+
+    root.addEventListener("pointerup", end);
+    root.addEventListener("pointercancel", end);
+  }
+
+  /* ---- сборка дока ---- */
+  const buttons = [...dock.querySelectorAll(".dock__btn")];
+  const lens = dock.querySelector(".dock__lens");
+  if (!buttons.length || !lens) return;
+
+  const m = mover(lens);
+  const initial = buttons.findIndex((b) => b.classList.contains("is-active"));
+  let current = initial >= 0 ? initial : 0;
+
+  m.after = () => {
+    let best = 0;
+    buttons.forEach((b, i) => {
+      if (
+        Math.abs(b.offsetLeft - m.x) <
+        Math.abs(buttons[best].offsetLeft - m.x)
+      ) {
+        best = i;
+      }
+    });
+    buttons.forEach((b, i) => b.classList.toggle("is-on", i === best));
+  };
+
+  const stops = () => {
+    const dr = dock.getBoundingClientRect();
+    return buttons.map((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left - dr.left;
+    });
+  };
+  const isNav = (i) => {
+    const a = buttons[i].dataset.dock;
+    return a === "home" || a === "terms";
+  };
+
+  let lastPickAt = 0;
+
+  function returnToCurrent() {
+    const b = buttons[current] || buttons[0];
+    m.tx = b.offsetLeft;
+    m.ty = b.offsetTop;
+    m.go();
+  }
+
+  function triggerAction(i) {
+    const action = buttons[i] && buttons[i].dataset.dock;
+    if (action === "home") {
+      current = i;
+      setActive("home");
+    } else if (action === "terms") {
+      current = i;
+      setActive("terms");
+      openTerms();
+    } else if (action === "mic") {
+      returnToCurrent();
+      openRecorder();
+    } else if (action === "theme") {
+      returnToCurrent();
+      const next = document.body.classList.contains("dark") ? "light" : "dark";
+      applyTheme(next);
+    }
+  }
+
+  pick(dock, m, stops, (i) => {
+    lastPickAt = Date.now();
+    triggerAction(i);
+  });
+
+  function layout() {
+    if (getComputedStyle(dock).display === "none") return;
+    const w = Math.min(S.w, window.innerWidth - 16);
+    dock.style.width = w + "px";
+    dock.style.height = S.h + "px";
+    dock.style.borderRadius = ((S.rad / 100) * S.h) / 2 + "px";
+    const b = buttons[current] || buttons[0];
+    lens.style.width = b.offsetWidth + "px";
+    lens.style.height = b.offsetHeight + "px";
+    m.snap(stops()[current] || 0, b.offsetTop);
+    glass.forEach(refresh);
+  }
+
+  // Поддержка клавиатуры (Enter/Space) — pointer-события при этом не идут
+  buttons.forEach((btn, i) => {
+    btn.addEventListener("click", (e) => {
+      if (Date.now() - lastPickAt < 450) return;
+      e.preventDefault();
+      triggerAction(i);
+    });
+  });
+
+  // Стекло на панель и линзу
+  dock.querySelectorAll(".dock__glass").forEach((e) => makeGlass(e, "panel"));
+  makeGlass(lens, "lens");
+
+  // Кнопки "Язык"/"Наверх" в условиях — линзы из жидкого стекла
+  document.querySelectorAll(".terms__fab-glass").forEach((el) => {
+    makeGlass(el, "lensMax");
+  });
+
+  // Круглая кнопка закрытия в условиях — тоже жидкое стекло
+  const termsCloseGlass = document.querySelector(".terms__close-glass");
+  if (termsCloseGlass) {
+    makeGlass(termsCloseGlass, "lens");
+  }
+
+  dockSelect = (name) => {
+    const i = buttons.findIndex((b) => b.dataset.dock === name);
+    if (i < 0) return;
+    current = i;
+    m.tx = buttons[i].offsetLeft;
+    m.go();
+  };
+
+  window.addEventListener("resize", layout);
+  layout();
+}
+
 // ---------- Инициализация ----------
 initTheme();
 initUiLanguage();
+initDock();
 
 // Эффект при загрузке страницы
 playReveal(document.querySelector(".app"));
